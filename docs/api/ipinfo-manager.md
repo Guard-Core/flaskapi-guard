@@ -71,6 +71,8 @@ def get_country(self, ip: str) -> str | None:
     """
 ```
 
+`get_country` tells three outcomes apart. An address the database does not hold returns `None`. A database that is not loaded returns `None` until the first load attempt ends, then raises `guard_core.exceptions.GeoDatabaseLoadError`. A lookup that fails raises `guard_core.exceptions.GeoLookupFailedError`. A country rule answers both errors under `fail_secure`, so call `get_country` yourself inside a `try` block when the database may not be loaded, for example on a host with no internet access and no file at `db_path`.
+
 close
 -----
 
@@ -103,6 +105,7 @@ Usage Example
 
 ```python
 from flaskapi_guard import IPInfoManager
+from guard_core.exceptions import GeoDatabaseLoadError
 from pathlib import Path
 
 # Initialize with custom database location
@@ -113,7 +116,10 @@ ipinfo_db = IPInfoManager(
 ipinfo_db.initialize()
 
 # Get country for IP
-country = ipinfo_db.get_country("8.8.8.8")
+try:
+    country = ipinfo_db.get_country("8.8.8.8")
+except GeoDatabaseLoadError:
+    country = None  # the database did not load
 print(f"Country: {country}")  # Output: "US"
 
 # Clean up
