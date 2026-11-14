@@ -35,8 +35,14 @@ class DecoratorBindingMixin(InitializationMixin):
         )
 
     def _bind_decorator(self, decorator: BaseSecurityDecorator | None) -> None:
-        initializer = self.handler_initializer
         self.guard_decorator = decorator
+        self._hand_decorator_to_the_contexts(decorator)
+        self._publish_decorator_in_the_extension(decorator)
+
+    def _hand_decorator_to_the_contexts(
+        self, decorator: BaseSecurityDecorator | None
+    ) -> None:
+        initializer = self.handler_initializer
         if self.route_resolver:
             self.route_resolver.context.guard_decorator = decorator
         if self.behavioral_processor:
@@ -46,7 +52,12 @@ class DecoratorBindingMixin(InitializationMixin):
                 behavioral.behavior_tracker = initializer.behavior_tracker
         if self.response_factory:
             self.response_factory.context.guard_decorator = decorator
-        if self._app is not None:
-            ext = self._app.extensions.get("flaskapi_guard")
-            if isinstance(ext, dict):
-                ext["guard_decorator"] = decorator
+
+    def _publish_decorator_in_the_extension(
+        self, decorator: BaseSecurityDecorator | None
+    ) -> None:
+        if self._app is None:
+            return
+        ext = self._app.extensions.get("flaskapi_guard")
+        if isinstance(ext, dict):
+            ext["guard_decorator"] = decorator
