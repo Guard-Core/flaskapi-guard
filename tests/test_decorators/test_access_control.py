@@ -12,6 +12,19 @@ from flaskapi_guard.extension import FlaskAPIGuard
 @pytest.fixture
 def decorator_app(security_config: SecurityConfig[SyncGuardRequest]) -> Flask:
     """Create Flask app with decorator integration using existing security_config."""
+    return _decorator_app(security_config)
+
+
+@pytest.fixture
+def offline_decorator_app(
+    offline_security_config: SecurityConfig[SyncGuardRequest],
+) -> Flask:
+    """The same app with geo and cloud data in memory, for tests that reach the
+    global country rule or the cloud check without patching them."""
+    return _decorator_app(offline_security_config)
+
+
+def _decorator_app(security_config: SecurityConfig[SyncGuardRequest]) -> Flask:
     app = Flask(__name__)
     app.config["TESTING"] = True
 
@@ -82,14 +95,14 @@ def decorator_app(security_config: SecurityConfig[SyncGuardRequest]) -> Flask:
     ],
 )
 def test_ip_access_control(
-    decorator_app: Flask,
+    offline_decorator_app: Flask,
     endpoint: str,
     ip: str,
     expected_status: int,
     description: str,
 ) -> None:
     """Test IP whitelist and blacklist decorators."""
-    with decorator_app.test_client() as client:
+    with offline_decorator_app.test_client() as client:
         response = client.get(
             endpoint,
             headers={"X-Forwarded-For": ip},
@@ -139,12 +152,12 @@ def test_country_access_control(
 
 
 def test_cloud_provider_blocking(
-    decorator_app: Flask, security_config: SecurityConfig[SyncGuardRequest]
+    offline_decorator_app: Flask, security_config: SecurityConfig[SyncGuardRequest]
 ) -> None:
     """Test cloud provider blocking decorator."""
     with patch.object(cloud_handler_for(security_config), "is_cloud_ip") as mock_cloud:
         mock_cloud.return_value = False
-        with decorator_app.test_client() as client:
+        with offline_decorator_app.test_client() as client:
             response = client.get(
                 "/block-clouds",
                 headers={"X-Forwarded-For": "192.168.1.1"},
@@ -152,7 +165,7 @@ def test_cloud_provider_blocking(
             assert response.status_code == 200
 
         mock_cloud.return_value = True
-        with decorator_app.test_client() as client:
+        with offline_decorator_app.test_client() as client:
             response = client.get(
                 "/block-clouds",
                 headers={"X-Forwarded-For": "54.240.0.1"},
@@ -161,12 +174,12 @@ def test_cloud_provider_blocking(
 
 
 def test_block_all_clouds_default(
-    decorator_app: Flask, security_config: SecurityConfig[SyncGuardRequest]
+    offline_decorator_app: Flask, security_config: SecurityConfig[SyncGuardRequest]
 ) -> None:
     """Test block_clouds decorator with default behavior (blocks all providers)."""
     with patch.object(cloud_handler_for(security_config), "is_cloud_ip") as mock_cloud:
         mock_cloud.return_value = False
-        with decorator_app.test_client() as client:
+        with offline_decorator_app.test_client() as client:
             response = client.get(
                 "/block-all-clouds",
                 headers={"X-Forwarded-For": "192.168.1.1"},
@@ -174,7 +187,7 @@ def test_block_all_clouds_default(
             assert response.status_code == 200
 
         mock_cloud.return_value = True
-        with decorator_app.test_client() as client:
+        with offline_decorator_app.test_client() as client:
             response = client.get(
                 "/block-all-clouds",
                 headers={"X-Forwarded-For": "54.240.0.1"},

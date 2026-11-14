@@ -81,7 +81,7 @@ local-test:
 vulture:
 	@echo "Finding dead code with Vulture..."
 	@echo ''
-	@uv run vulture vulture_whitelist.py
+	@uv run vulture
 	@find . | grep -E "(__pycache__|\.pyc|\.pyo|\.pytest_cache|\.ruff_cache|\.mypy_cache)" | xargs rm -rf
 
 # Security scan with Bandit

@@ -12,9 +12,10 @@ from flaskapi_guard.extension import FlaskAPIGuard
 
 @pytest.fixture
 def rate_limiting_decorator_app(
-    security_config: SecurityConfig[SyncGuardRequest],
+    offline_security_config: SecurityConfig[SyncGuardRequest],
 ) -> Flask:
     """Create Flask app with rate limiting decorator integration."""
+    security_config = offline_security_config
     app = Flask(__name__)
     app.config["TESTING"] = True
 

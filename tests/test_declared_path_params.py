@@ -65,12 +65,12 @@ def declare_valid(app: Flask, decorator: SecurityDecorator) -> None:
 
 def declare_unguarded_and_empty(app: Flask, decorator: SecurityDecorator) -> None:
     @app.get("/plain/<x>")
-    def plain(x: str) -> str:
+    def plain(**_: str) -> str:
         return "ok"
 
     @app.get("/headers/<y>")
     @decorator.detection_exclusion(headers={"x-trace"})
-    def headers(y: str) -> str:
+    def headers(**_: str) -> str:
         return "ok"
 
 
@@ -79,7 +79,7 @@ def declare_in_a_blueprint(app: Flask, decorator: SecurityDecorator) -> None:
 
     @blueprint.get("/<thing_id>")
     @decorator.detection_exclusion(path_params={"ghost"})
-    def thing(thing_id: str) -> str:
+    def thing(**_: str) -> str:
         return "ok"
 
     app.register_blueprint(blueprint)
@@ -89,7 +89,7 @@ def declare_one_view_on_two_rules(app: Flask, decorator: SecurityDecorator) -> N
     @app.get("/a/<x>", defaults={"y": ""})
     @app.get("/b/<y>", defaults={"x": ""})
     @decorator.detection_exclusion(path_params={"ghost"})
-    def view(x: str, y: str) -> str:
+    def view(**_: str) -> str:
         return "ok"
 
 
