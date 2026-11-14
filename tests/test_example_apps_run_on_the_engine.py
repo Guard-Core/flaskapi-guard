@@ -7,6 +7,7 @@ from types import ModuleType
 import pytest
 from flask.testing import FlaskClient
 
+from tests.offline_cloud_ranges import load_offline_cloud_ranges
 from tests.redis_isolation import REDIS_PREFIX, REDIS_URL
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -65,6 +66,7 @@ def _load_example(name: str, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
         for loaded in [m for m in sys.modules if m == "app" or m.startswith("app.")]:
             monkeypatch.delitem(sys.modules, loaded)
         module = importlib.import_module("app.main")
+    load_offline_cloud_ranges(module.security_config)
     module.security_config.enable_ip_banning = False
     module.security_config.rate_limit = 100000
     return module

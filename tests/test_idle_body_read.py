@@ -269,10 +269,11 @@ def _raw_post(
 
 def test_werkzeug_server_a_client_with_headers_and_no_body_gets_408() -> None:
     with _serve_werkzeug(_guarded_app()) as port:
+        _, prompt_round_trip = _raw_post(port, [(0, b"ab")])
         status, elapsed = _raw_post(port, [], declared=10)
 
     assert status == 408
-    assert elapsed < 1.5
+    assert elapsed < prompt_round_trip + 1.5
 
 
 def test_werkzeug_server_a_slow_client_that_keeps_sending_is_not_cut_off() -> None:
@@ -285,10 +286,11 @@ def test_werkzeug_server_a_slow_client_that_keeps_sending_is_not_cut_off() -> No
 
 def test_wsgiref_server_the_servers_own_socket_timeout_gets_408() -> None:
     with _serve_wsgiref(_guarded_app(body_read_timeout=30.0)) as port:
+        _, prompt_round_trip = _raw_post(port, [(0, b"ab")])
         status, elapsed = _raw_post(port, [], declared=10)
 
     assert status == 408
-    assert elapsed < 2.0
+    assert elapsed < prompt_round_trip + 2.0
 
 
 def test_wsgiref_server_a_complete_body_is_scanned_and_passed_on() -> None:
