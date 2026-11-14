@@ -22,6 +22,7 @@ from redis.exceptions import RedisError
 from flaskapi_guard import SecurityDecorator
 from flaskapi_guard.adapters import FlaskGuardRequest, FlaskGuardResponse
 from flaskapi_guard.extension import FlaskAPIGuard
+from tests.offline_cloud_ranges import load_offline_cloud_ranges
 
 IPINFO_TOKEN = str(os.getenv("IPINFO_TOKEN"))
 
@@ -374,6 +375,7 @@ def test_cloud_ip_blocking() -> None:
     def read_root() -> dict[str, str]:
         return {"message": "Hello World"}
 
+    load_offline_cloud_ranges(config)
     with patch.object(cloud_handler_for(config), "is_cloud_ip", return_value=True):
         with app.test_client() as client:
             response = client.get("/", headers={"X-Forwarded-For": "13.59.255.255"})

@@ -12,6 +12,7 @@ import redis
 from guard_core.sync.handlers.ipban_handler import ip_ban_manager_for
 from guard_core.sync.handlers.ratelimit_handler import RateLimitManager
 
+from tests.offline_cloud_ranges import load_offline_cloud_ranges
 from tests.redis_isolation import REDIS_PREFIX, REDIS_URL
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -39,11 +40,13 @@ def _load_example(name: str, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
         assert spec is not None and spec.loader is not None
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        return module
-    monkeypatch.syspath_prepend(str(EXAMPLES / name))
-    for loaded in [m for m in sys.modules if m == "app" or m.startswith("app.")]:
-        monkeypatch.delitem(sys.modules, loaded)
-    return importlib.import_module("app.main")
+    else:
+        monkeypatch.syspath_prepend(str(EXAMPLES / name))
+        for loaded in [m for m in sys.modules if m == "app" or m.startswith("app.")]:
+            monkeypatch.delitem(sys.modules, loaded)
+        module = importlib.import_module("app.main")
+    load_offline_cloud_ranges(module.security_config)
+    return module
 
 
 @pytest.mark.parametrize("name", ["simple_app", "advanced_app"])
