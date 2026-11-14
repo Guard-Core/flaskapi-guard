@@ -6,6 +6,12 @@ ___
 Unreleased
 ----------
 
+- **Added** - **`FlaskAPIGuard.guard_of(app)`, `config_of(app)` and `agent_stats_of(app)` answer for one app when several share an extension.** One extension initialized for several apps builds a guard per app, and its own `config` and `agent_stats` describe the first app only. The new accessors return the guard, the `SecurityConfig` and the agent stats of the app you pass, and raise `LookupError` for an app the extension never served.
+
+- **Changed** - **An agent that fails to initialize behaves as in fastapi-guard (release note, behavior change).** A failure now fires the `on_error` hook with the stage `agent_init`, sets `agent_degraded` and shows `"degraded": true` in `agent_stats`, and `agent_strict=True` raises it instead of logging. An unusable agent configuration used to log a warning and continue; it now takes the same path. A missing package logs the install hint `pip install "flaskapi-guard[agent]"`. `agent_stats` carries a `degraded` key in every state.
+
+- **Changed** - **`flaskapi-guard[agent]` is in the README's extras table and the install hint reads `pip install "flaskapi-guard[agent]"`.** The row was missing from the table, and the hint said `uv add guard-agent`.
+
 - **Added** - **The installation page has an "Upgrading to 5.0.0" section for the `MisconfigurationError` a test app's own `SecurityDecorator` raises.** It quotes the message ("carries a route id that this SecurityDecorator does not know") and the fix: build the test app with the app's own decorator, never with `fail_on_misconfiguration=False`.
 
 - **Fixed** - **Route decorators are enforced without calling `set_decorator_handler` (release note, behavior change).** A route decorator did nothing unless the app called `set_decorator_handler`, and the extension said nothing about it. The extension now adopts the `SecurityDecorator` that holds the routes of its app when exactly one does, through the same path `set_decorator_handler` takes. Two or more decorators holding routes of one app and no `set_decorator_handler` call are reported at the first request and, with `fail_on_misconfiguration`, every request raises until the app names one; `set_decorator_handler(None)` keeps the app without a decorator. A route that carries a route id while no decorator is bound is logged once. `flaskapi_guard.SecurityDecorator` is now a subclass of guard-core's, which records each instance weakly.

@@ -1246,11 +1246,12 @@ def test_agent_initialization_import_error() -> None:
         guard = FlaskAPIGuard(app, config=config)
 
     assert guard.agent_handler is None
+    assert guard.agent_stats.get("degraded") is True
+    (message,), _ = setup_logging.return_value.error.call_args
+    assert message.startswith("Failed to initialize Guard Agent:")
     setup_logging.return_value.warning.assert_any_call(
-        "Agent enabled but guard_agent package not installed. "
-        "Install with: uv add guard-agent"
+        "Continuing without agent functionality"
     )
-    setup_logging.return_value.error.assert_not_called()
 
 
 def test_agent_initialization_success() -> None:

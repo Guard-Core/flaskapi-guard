@@ -37,6 +37,7 @@ Optional extras. The base install carries `flaskapi-guard`'s own dependencies an
 | `flaskapi-guard[redis]` | the Redis client | `enable_redis=True`: Redis-backed rate limits, bans, caches and shared state |
 | `flaskapi-guard[geo]` | `maxminddb` and the downloader of the built-in GeoIP manager | country rules (`blocked_countries`, `whitelist_countries`, `@block_countries`, `@allow_countries`, `@geo_rate_limit`) and `ipinfo_token` |
 | `flaskapi-guard[cloud]` | `aiohttp` and `requests` | `block_cloud_providers` |
+| `flaskapi-guard[agent]` | `guard-agent` | `enable_agent=True` (telemetry) |
 
 Combine them as needed, for example `pip install "flaskapi-guard[redis,geo]"`.
 
