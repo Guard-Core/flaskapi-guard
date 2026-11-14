@@ -12,11 +12,13 @@ from guard_core.protocols.geo_ip_protocol import GeoIPHandler
 from guard_core.sync import release_app
 from guard_core.sync.core.initialization.handler_initializer import HandlerInitializer
 from guard_core.sync.handlers.cloud_handler import cloud_handler, cloud_handler_for
+from guard_core.sync.handlers.cloud_ip_stores import InMemoryCloudIpStore
 from guard_core.sync.handlers.ipban_handler import reset_global_state
 from guard_core.sync.handlers.ipinfo_handler import IPInfoManager
 from guard_core.sync.handlers.ratelimit_handler import rate_limit_handler
 from guard_core.sync.handlers.suspatterns_handler import sus_patterns_handler
 from guard_core.sync.protocols.request_protocol import SyncGuardRequest
+from guard_core.sync.testing import offline_data_settings
 
 from flaskapi_guard.extension import FlaskAPIGuard
 from tests import network_guard, thread_guard
@@ -146,6 +148,7 @@ def reset_state() -> Generator[None, None, None]:
     if cloud_instance:
         cloud_instance.ip_ranges = {"AWS": set(), "GCP": set(), "Azure": set()}
         cloud_instance.redis_handler = None
+        cloud_instance.set_store(InMemoryCloudIpStore())
 
     if IPInfoManager._instance:
         if IPInfoManager._instance.reader:
@@ -181,6 +184,17 @@ def security_config() -> SecurityConfig[SyncGuardRequest]:
         cors_expose_headers=["X-Custom-Header"],
         cors_max_age=600,
     )
+
+
+@pytest.fixture
+def offline_security_config(
+    security_config: SecurityConfig[SyncGuardRequest],
+) -> SecurityConfig[SyncGuardRequest]:
+    """security_config with its geo and cloud data held in memory, so a country
+    or cloud rule has the data it needs on a host with no network."""
+    for name, value in offline_data_settings().items():
+        setattr(security_config, name, value)
+    return security_config
 
 
 @pytest.fixture
