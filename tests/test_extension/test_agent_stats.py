@@ -20,7 +20,7 @@ def test_agent_stats_returns_disabled_when_agent_handler_unset() -> None:
     guard = FlaskAPIGuard(app, config=config)
 
     assert guard.agent_handler is None
-    assert guard.agent_stats == {"enabled": False}
+    assert guard.agent_stats == {"enabled": False, "degraded": False}
 
 
 def test_agent_stats_returns_enabled_with_agent_handler_stats() -> None:

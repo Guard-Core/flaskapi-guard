@@ -188,6 +188,8 @@ FlaskAPIGuard(app, config=config)
 
 ### Monitoring agent buffer health
 
+Install the agent with `pip install "flaskapi-guard[agent]"`.
+
 When `enable_agent=True`, the `FlaskAPIGuard` extension exposes an `agent_stats` property that returns the current buffer drop counters and transport circuit-breaker state without needing to reach into the agent directly. Wire it to a Flask health endpoint:
 
 ```python
@@ -205,7 +207,7 @@ def guard_health() -> tuple[dict, int]:
     return jsonify(guard.agent_stats), 200
 ```
 
-When the agent is disabled or failed to initialize, the property returns `{"enabled": False}`. Read it on each scrape - it reflects live counters and is not cached. The same instance is also reachable via `app.extensions["flaskapi_guard"]["guard"].agent_stats`.
+When the agent is disabled or failed to initialize, the property returns `{"enabled": False, "degraded": False}` when it is off and `{"enabled": False, "degraded": True}` when it failed to initialize (`on_error` gets the stage `agent_init`, and `agent_strict=True` raises instead). Read it on each scrape - it reflects live counters and is not cached. When one extension serves several apps, `guard.agent_stats` and `guard.config` describe the first app only: use `guard.agent_stats_of(app)` and `guard.config_of(app)` for the app you mean. The same instance is also reachable via `app.extensions["flaskapi_guard"]["guard"].agent_stats`.
 
 ### Reporting the adapter version to the agent
 
@@ -239,6 +241,7 @@ Optional extras. The base install carries `flaskapi-guard`'s own dependencies an
 | `flaskapi-guard[redis]` | the Redis client | `enable_redis=True`: Redis-backed rate limits, bans, caches and shared state |
 | `flaskapi-guard[geo]` | `maxminddb` and the downloader of the built-in GeoIP manager | country rules (`blocked_countries`, `whitelist_countries`, `@block_countries`, `@allow_countries`, `@geo_rate_limit`) and `ipinfo_token` |
 | `flaskapi-guard[cloud]` | `aiohttp` and `requests` | `block_cloud_providers` |
+| `flaskapi-guard[agent]` | `guard-agent` | `enable_agent=True` (telemetry) |
 
 Combine them as needed, for example `pip install "flaskapi-guard[redis,geo]"`.
 

@@ -1,8 +1,13 @@
 import atexit
 import logging
 import threading
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from guard_core.sync.protocols.agent_protocol import SyncAgentHandlerProtocol
+
+if TYPE_CHECKING:
+    from guard_agent import AgentConfig
 
 # How long process exit waits for an agent to flush and stop: its own stop() retries
 # a refused endpoint for 14 s and a black-holed one for over a minute.
@@ -54,3 +59,9 @@ def _stop_agent_at_exit(
             return
         _agent_exit_registered.add(id(handler))
     atexit.register(_stop_agent_within, handler, _AGENT_EXIT_WAIT_SECONDS, logger)
+
+
+def _load_agent_handler_class() -> Callable[["AgentConfig"], SyncAgentHandlerProtocol]:
+    from guard_agent import SyncGuardAgentHandler
+
+    return SyncGuardAgentHandler
