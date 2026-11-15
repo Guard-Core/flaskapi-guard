@@ -246,17 +246,20 @@ def test_the_exit_hook_gives_up_on_a_stop_that_outlasts_the_bound(
     assert "did not finish flushing within 0.1 s at exit" in caplog.text
 
 
-def test_the_exit_hook_skips_a_handler_whose_loop_thread_has_ended() -> None:
+def test_the_exit_hook_skips_a_handler_whose_loop_thread_has_ended(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     exit_module: Any = _exit_module()
     handler = Mock()
     handler._thread.is_alive.return_value = False
     handler._loop.is_closed.return_value = False
 
-    started = time.perf_counter()
+    threading_spy = Mock()
+    monkeypatch.setattr(exit_module, "threading", threading_spy)
     exit_module._stop_agent_within(handler, 30.0, logging.getLogger("t"))
 
     handler.stop.assert_not_called()
-    assert time.perf_counter() - started < 1.0
+    threading_spy.Thread.assert_not_called()
 
 
 def test_the_exit_hook_skips_a_handler_whose_loop_is_closed() -> None:
@@ -270,7 +273,9 @@ def test_the_exit_hook_skips_a_handler_whose_loop_is_closed() -> None:
     handler.stop.assert_not_called()
 
 
-def test_a_handler_the_user_already_stopped_costs_the_exit_nothing() -> None:
+def test_a_handler_the_user_already_stopped_costs_the_exit_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from guard_agent import SyncGuardAgentHandler
     from guard_agent.models import AgentConfig
 
@@ -283,9 +288,9 @@ def test_a_handler_the_user_already_stopped_costs_the_exit_nothing() -> None:
         handler.start()
         handler.stop()
 
-        started = time.perf_counter()
+        threading_spy = Mock()
+        monkeypatch.setattr(exit_module, "threading", threading_spy)
         exit_module._stop_agent_within(handler, 30.0, logging.getLogger("t"))
-        elapsed = time.perf_counter() - started
     close_the_agent_event_loop()
 
-    assert elapsed < 1.0
+    threading_spy.Thread.assert_not_called()
