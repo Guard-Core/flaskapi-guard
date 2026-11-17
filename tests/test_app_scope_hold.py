@@ -11,7 +11,7 @@ from guard_core.sync.protocols.request_protocol import SyncGuardRequest
 from flaskapi_guard import FlaskAPIGuard, SecurityConfig
 from tests.redis_isolation import suite_redis_prefix
 
-REDIS_URL = os.getenv("REDIS_URL") or "redis://localhost:6379"
+REDIS_URL = os.getenv("REDIS_URL") or "redis://localhost:6538"
 PROXY = "10.0.0.1"
 
 

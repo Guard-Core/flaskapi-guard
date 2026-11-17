@@ -12,7 +12,9 @@ if TYPE_CHECKING:
 # How long process exit waits for an agent to flush and stop: its own stop() retries
 # a refused endpoint for 14 s and a black-holed one for over a minute.
 _AGENT_EXIT_WAIT_SECONDS = 5.0
-_agent_exit_registered: set[int] = set()
+# Keyed by id() while the registry holds the handler, so an id is never reused while
+# it is registered and any handler type (slotted, unhashable, equal to another) works.
+_agent_exit_registered: dict[int, SyncAgentHandlerProtocol] = {}
 _agent_exit_lock = threading.Lock()
 
 
@@ -57,7 +59,7 @@ def _stop_agent_at_exit(
     with _agent_exit_lock:
         if id(handler) in _agent_exit_registered:
             return
-        _agent_exit_registered.add(id(handler))
+        _agent_exit_registered[id(handler)] = handler
     atexit.register(_stop_agent_within, handler, _AGENT_EXIT_WAIT_SECONDS, logger)
 
 

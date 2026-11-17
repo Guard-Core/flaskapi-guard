@@ -30,6 +30,7 @@ config = SecurityConfig(
 
 - Console output is **always enabled** for visibility
 - File logging is **optional** and only enabled when `custom_log_file` is set
+- If the file cannot be created or opened (a read-only file system, a missing permission), the middleware logs a `Failed to create log file` warning at startup and keeps logging to the console only; it does not raise.
 - All FlaskAPI Guard components use the `flaskapi_guard.*` namespace
 
 ___
@@ -243,7 +244,7 @@ app = Flask(__name__)
 # Production configuration
 config = SecurityConfig(
     # File + console logging for audit trail
-    custom_log_file="/var/log/flaskapi-guard/security.log",
+    custom_log_file="security.log",
     # Disable normal request logging to reduce noise
     log_request_level=None,
     # Keep security events at WARNING level
