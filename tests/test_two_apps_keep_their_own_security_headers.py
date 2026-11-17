@@ -9,7 +9,7 @@ from tests.redis_isolation import suite_redis_prefix
 
 ORIGIN_A = "https://a.example"
 ORIGIN_B = "https://b.example"
-REDIS_URL = os.getenv("REDIS_URL") or "redis://localhost:6379"
+REDIS_URL = os.getenv("REDIS_URL") or "redis://localhost:6538"
 
 
 def _app(name: str, origin: str, max_age: int, redis: bool) -> Flask:

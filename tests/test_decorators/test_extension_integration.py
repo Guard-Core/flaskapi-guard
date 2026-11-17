@@ -18,7 +18,7 @@ from flaskapi_guard import SecurityConfig, SecurityDecorator
 from flaskapi_guard.adapters import FlaskGuardRequest, FlaskGuardResponse
 from flaskapi_guard.extension import FlaskAPIGuard
 
-REDIS_URL = os.getenv("REDIS_URL") or "redis://localhost:6379"
+REDIS_URL = os.getenv("REDIS_URL") or "redis://localhost:6538"
 
 
 def test_set_decorator_handler() -> None:
