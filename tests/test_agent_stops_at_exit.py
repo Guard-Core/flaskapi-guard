@@ -317,3 +317,19 @@ def test_a_new_handler_at_the_address_of_a_freed_one_is_registered_for_exit(
     exit_module._stop_agent_at_exit(successor, logger)
 
     assert len(calls) == 2
+
+
+def test_a_handler_built_after_a_running_one_was_closed_stops_cleanly() -> None:
+    from guard_agent import SyncGuardAgentHandler
+    from guard_agent.models import AgentConfig
+
+    close_the_agent_event_loop()
+    with _stub_agent_endpoint() as (endpoint, _):
+        config = AgentConfig(api_key="k" * 32, project_id="p", endpoint=endpoint)
+        SyncGuardAgentHandler(config).start()
+        close_the_agent_event_loop()
+
+        successor = SyncGuardAgentHandler(config)
+        successor.start()
+        successor.stop()
+    close_the_agent_event_loop()
