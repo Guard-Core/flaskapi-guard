@@ -295,28 +295,23 @@ def test_a_handler_the_user_already_stopped_costs_the_exit_nothing(
     threading_spy.Thread.assert_not_called()
 
 
-def test_a_new_handler_at_the_address_of_a_freed_one_is_registered_for_exit(
+def test_a_new_handler_after_a_dropped_one_is_registered_for_exit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     exit_module: Any = _exit_module()
-    calls: list[object] = []
-    # The hook keeps no reference to the handler, so the first one can be freed.
-    monkeypatch.setattr(exit_module.atexit, "register", lambda *a: calls.append(1))
+    calls: list[tuple[object, ...]] = []
+    monkeypatch.setattr(exit_module.atexit, "register", lambda *a: calls.append(a))
     logger = logging.getLogger("t")
-    freed = Mock()
-    freed_id = id(freed)
-    exit_module._stop_agent_at_exit(freed, logger)
-    del freed
+    dropped = Mock()
+    dropped_id = id(dropped)
+    exit_module._stop_agent_at_exit(dropped, logger)
+    del dropped
     successor = Mock()
-    for _ in range(100):
-        if id(successor) == freed_id:
-            break
-        successor = Mock()
-    assert id(successor) == freed_id
-
     exit_module._stop_agent_at_exit(successor, logger)
 
     assert len(calls) == 2
+    assert id(successor) != dropped_id
+    assert dropped_id in exit_module._agent_exit_registered
 
 
 def test_a_handler_built_after_a_running_one_was_closed_stops_cleanly() -> None:
@@ -333,3 +328,103 @@ def test_a_handler_built_after_a_running_one_was_closed_stops_cleanly() -> None:
         successor.start()
         successor.stop()
     close_the_agent_event_loop()
+
+
+class _SlottedHandler:
+    __slots__ = ("stopped",)
+
+    def __init__(self) -> None:
+        self.stopped = 0
+
+    def stop(self) -> None:
+        self.stopped += 1
+
+
+class _UnhashableHandler:
+    def __init__(self) -> None:
+        self.stopped = 0
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _UnhashableHandler)
+
+    def stop(self) -> None:
+        self.stopped += 1
+
+
+class _EqualHandler:
+    def __init__(self) -> None:
+        self.stopped = 0
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _EqualHandler)
+
+    def __hash__(self) -> int:
+        return 1
+
+    def stop(self) -> None:
+        self.stopped += 1
+
+
+def _registered_and_stopped_at_exit(
+    monkeypatch: pytest.MonkeyPatch, *handlers: Any
+) -> int:
+    exit_module: Any = _exit_module()
+    calls: list[tuple[Any, ...]] = []
+    monkeypatch.setattr(exit_module.atexit, "register", lambda *a: calls.append(a))
+    for handler in handlers:
+        exit_module._stop_agent_at_exit(handler, logging.getLogger("t"))
+    for function, *arguments in calls:
+        function(*arguments)
+    return len(calls)
+
+
+def test_a_slotted_handler_is_registered_and_stopped_at_exit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    handler = _SlottedHandler()
+
+    assert _registered_and_stopped_at_exit(monkeypatch, handler) == 1
+    assert handler.stopped == 1
+
+
+def test_an_unhashable_handler_is_registered_and_stopped_at_exit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    handler = _UnhashableHandler()
+
+    assert _registered_and_stopped_at_exit(monkeypatch, handler) == 1
+    assert handler.stopped == 1
+
+
+def test_two_equal_handlers_are_both_stopped_at_exit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first, second = _EqualHandler(), _EqualHandler()
+
+    assert _registered_and_stopped_at_exit(monkeypatch, first, second) == 2
+    assert (first.stopped, second.stopped) == (1, 1)
+
+
+def test_an_agent_whose_exit_registration_fails_is_stopped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    handler = Mock()
+    monkeypatch.setattr("guard_agent.SyncGuardAgentHandler", lambda config: handler)
+
+    def refuse(*arguments: object) -> None:
+        raise RuntimeError("no more exit hooks")
+
+    monkeypatch.setattr("atexit.register", refuse)
+    config = SecurityConfig[SyncGuardRequest](
+        enable_redis=False,
+        enable_agent=True,
+        agent_api_key="k" * 32,
+        agent_project_id="p",
+        enable_penetration_detection=False,
+        fail_on_misconfiguration=False,
+    )
+
+    with pytest.raises(RuntimeError, match="no more exit hooks"):
+        FlaskAPIGuard(Flask(__name__), config=config)
+
+    handler.stop.assert_called_once_with()
