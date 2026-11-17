@@ -72,7 +72,7 @@ fix:
 # Local test
 .PHONY: local-test
 local-test:
-	@REDIS_URL=$${REDIS_URL:-redis://localhost:6379} \
+	@REDIS_URL=$${REDIS_URL:-redis://localhost:6538} \
 	uv run pytest -v --cov=flaskapi_guard --cov-report=term-missing
 	@find . | grep -E "(__pycache__|\\.pyc|\\.pyo|\\.pytest_cache|\\.ruff_cache|\\.mypy_cache)" | xargs rm -rf
 

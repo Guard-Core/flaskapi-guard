@@ -1,3 +1,4 @@
+import ipaddress
 import os
 import socket
 from typing import Any
@@ -11,9 +12,24 @@ REDIS_URL = os.getenv("REDIS_URL") or "redis://localhost:6538"
 REDIS_PREFIX = os.getenv("REDIS_PREFIX") or "test:flaskapi_guard:"
 
 DEFAULT_REDIS_PORT = 6379
-LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
+LOOPBACK_NAMES = frozenset({"localhost", "localhost.localdomain"})
 
 refused_connections: list[tuple[Any, ...]] = []
+
+
+def _is_loopback_host(host: object) -> bool:
+    if not isinstance(host, str):
+        return False
+    name = host.split("%", 1)[0].rstrip(".").lower()
+    if name in LOOPBACK_NAMES:
+        return True
+    try:
+        address = ipaddress.ip_address(name)
+    except ValueError:
+        return False
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+        address = address.ipv4_mapped
+    return address.is_loopback
 
 
 def _is_forbidden_default_port(address: object) -> bool:
@@ -21,7 +37,7 @@ def _is_forbidden_default_port(address: object) -> bool:
         isinstance(address, tuple)
         and len(address) >= 2
         and address[1] == DEFAULT_REDIS_PORT
-        and address[0] in LOOPBACK_HOSTS
+        and _is_loopback_host(address[0])
     )
 
 
