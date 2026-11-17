@@ -1,6 +1,7 @@
 import atexit
 import logging
 import threading
+import weakref
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
@@ -12,7 +13,7 @@ if TYPE_CHECKING:
 # How long process exit waits for an agent to flush and stop: its own stop() retries
 # a refused endpoint for 14 s and a black-holed one for over a minute.
 _AGENT_EXIT_WAIT_SECONDS = 5.0
-_agent_exit_registered: set[int] = set()
+_agent_exit_registered: weakref.WeakSet[SyncAgentHandlerProtocol] = weakref.WeakSet()
 _agent_exit_lock = threading.Lock()
 
 
@@ -55,9 +56,9 @@ def _stop_agent_at_exit(
     """Flush and stop the agent once at process exit, waiting at most
     `_AGENT_EXIT_WAIT_SECONDS`. Registered once per handler."""
     with _agent_exit_lock:
-        if id(handler) in _agent_exit_registered:
+        if handler in _agent_exit_registered:
             return
-        _agent_exit_registered.add(id(handler))
+        _agent_exit_registered.add(handler)
     atexit.register(_stop_agent_within, handler, _AGENT_EXIT_WAIT_SECONDS, logger)
 
 

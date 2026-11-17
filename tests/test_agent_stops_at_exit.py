@@ -200,7 +200,6 @@ def test_a_handler_is_registered_for_exit_once(
         exit_module._stop_agent_at_exit(handler, logger)
 
     assert len(calls) == 1
-    exit_module._agent_exit_registered.discard(id(handler))
 
 
 def test_the_exit_hook_stops_the_agent_and_stays_quiet_when_it_finishes(
@@ -294,3 +293,27 @@ def test_a_handler_the_user_already_stopped_costs_the_exit_nothing(
     close_the_agent_event_loop()
 
     threading_spy.Thread.assert_not_called()
+
+
+def test_a_new_handler_at_the_address_of_a_freed_one_is_registered_for_exit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    exit_module: Any = _exit_module()
+    calls: list[object] = []
+    # The hook keeps no reference to the handler, so the first one can be freed.
+    monkeypatch.setattr(exit_module.atexit, "register", lambda *a: calls.append(1))
+    logger = logging.getLogger("t")
+    freed = Mock()
+    freed_id = id(freed)
+    exit_module._stop_agent_at_exit(freed, logger)
+    del freed
+    successor = Mock()
+    for _ in range(100):
+        if id(successor) == freed_id:
+            break
+        successor = Mock()
+    assert id(successor) == freed_id
+
+    exit_module._stop_agent_at_exit(successor, logger)
+
+    assert len(calls) == 2
