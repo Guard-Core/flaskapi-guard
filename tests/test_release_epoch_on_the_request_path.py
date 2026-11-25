@@ -103,7 +103,8 @@ def test_two_concurrent_first_requests_after_a_release_initialize_once(
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join()
+        thread.join(timeout=60)
+        assert not thread.is_alive(), thread.name
     assert statuses == [200, 200]
     assert len(calls) == 1
 

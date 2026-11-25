@@ -42,7 +42,8 @@ def test_concurrent_first_requests_initialize_the_handlers_once(
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join()
+        thread.join(timeout=60)
+        assert not thread.is_alive(), thread.name
 
     assert statuses == [200] * 8
     assert len(calls) == 1
