@@ -115,6 +115,7 @@ def _let_the_scheduled_cloud_refresh_end(
     refresh = cloud_handler_for(config)._refresh_task
     if refresh is not None:
         refresh.join(timeout=30)
+        assert not refresh.is_alive(), refresh.name
 
 
 @pytest.fixture(autouse=True)

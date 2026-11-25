@@ -216,6 +216,7 @@ def _serve_werkzeug(app: Flask) -> Iterator[int]:
     finally:
         server.shutdown()
         thread.join(timeout=10)
+        assert not thread.is_alive(), thread.name
 
 
 class _TimingOutHandler(WSGIRequestHandler):
@@ -238,6 +239,7 @@ def _serve_wsgiref(app: Flask) -> Iterator[int]:
         server.shutdown()
         server.server_close()
         thread.join(timeout=10)
+        assert not thread.is_alive(), thread.name
 
 
 def _raw_post(

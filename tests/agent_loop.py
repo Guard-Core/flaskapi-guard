@@ -14,6 +14,7 @@ def close_the_agent_event_loop() -> None:
     if loop.is_running():
         loop.call_soon_threadsafe(loop.stop)
         handler._thread.join(timeout=5)
+        assert not handler._thread.is_alive(), handler._thread.name
     if not loop.is_running() and not loop.is_closed():
         loop.close()
     SyncGuardAgentHandler._instance = None

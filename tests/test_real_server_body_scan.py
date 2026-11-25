@@ -43,6 +43,7 @@ def _serve(app: Flask) -> Iterator[int]:
     finally:
         server.shutdown()
         thread.join(timeout=5)
+        assert not thread.is_alive(), thread.name
         server.server_close()
 
 
