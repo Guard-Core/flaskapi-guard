@@ -9,7 +9,7 @@ description: OpenTelemetry, Logfire, and event/metric/log muting for FlaskAPI Gu
 
 FlaskAPI Guard emits security events and request metrics through a composable telemetry pipeline provided by [guard-core](https://github.com/Guard-Core/guard-core). Events can be muted, metrics can be muted, individual security-check logs can be muted, and exports to OpenTelemetry and Logfire are opt-in.
 
-The extension installs and tears down the telemetry pipeline automatically - you only set fields on `SecurityConfig`.
+The extension installs the telemetry pipeline when `init_app` runs. It has no shutdown method: an exit hook registered once per agent flushes and stops the guard agent at process exit, waiting at most 5 seconds. You only set fields on `SecurityConfig`.
 
 ## Two-tier model
 

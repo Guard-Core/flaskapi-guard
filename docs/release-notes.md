@@ -6,6 +6,8 @@ ___
 Unreleased
 ----------
 
+- **Fixed** - **The telemetry page names the shutdown path that exists.** It said the extension tears the telemetry pipeline down automatically. It now says the extension has no shutdown method and that an exit hook registered once per agent flushes and stops the agent at process exit, waiting at most 5 seconds. A test fails when the page names a shutdown method or function the package does not define.
+
 - **Added** - **`FlaskAPIGuard.guard_of(app)`, `config_of(app)` and `agent_stats_of(app)` answer for one app when several share an extension.** One extension initialized for several apps builds a guard per app, and its own `config` and `agent_stats` describe the first app only. The new accessors return the guard, the `SecurityConfig` and the agent stats of the app you pass, and raise `LookupError` for an app the extension never served.
 
 - **Changed** - **An agent that fails to initialize behaves as in fastapi-guard (release note, behavior change).** A failure now fires the `on_error` hook with the stage `agent_init`, sets `agent_degraded` and shows `"degraded": true` in `agent_stats`, and `agent_strict=True` raises it instead of logging. An unusable agent configuration used to log a warning and continue; it now takes the same path. A missing package logs the install hint `pip install "flaskapi-guard[agent]"`. `agent_stats` carries a `degraded` key in every state.
