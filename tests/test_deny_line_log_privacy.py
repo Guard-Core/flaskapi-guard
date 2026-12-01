@@ -11,7 +11,8 @@ import logging
 
 import pytest
 from flask import Flask
-from guard_core.sync._utils.app_scope import _current_app_scope
+from guard_core.exceptions import GuardRedisError
+from guard_core.sync._utils.app_scope import _current_app_scope, app_scope_of
 from guard_core.sync.core.checks.pipeline import SecurityCheckPipeline
 from guard_core.sync.protocols.request_protocol import SyncGuardRequest
 
@@ -114,3 +115,38 @@ def test_the_adapter_holds_the_app_scope_at_its_deny_line(
     assert status == 403
     assert deny, "the deny line was not logged"
     assert held == [True] * len(deny)
+
+
+def test_the_late_hold_gives_a_passed_through_request_the_app_scope(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With ``passive_mode`` and a failed initialization the request phase returns
+    before its own hold, so the hold at the end of ``before_request`` is the only one
+    the view runs under (the app's scope is built first, as a started app has it)."""
+    app = Flask(__name__)
+    seen: list[bool] = []
+
+    @app.get("/")
+    def index() -> str:
+        seen.append(_current_app_scope.get() is not None)
+        return "ok"
+
+    config = SecurityConfig[SyncGuardRequest].model_validate(
+        {
+            "enable_redis": False,
+            "enable_agent": False,
+            "enable_penetration_detection": False,
+            "passive_mode": True,
+        }
+    )
+    guard = FlaskAPIGuard(app, config=config)
+    app_scope_of(config)
+
+    def refuse() -> None:
+        raise GuardRedisError(503, "redis is down")
+
+    monkeypatch.setattr(guard, "_initialize_handlers", refuse)
+    response = app.test_client().get("/")
+
+    assert response.status_code == 200
+    assert seen == [True]
