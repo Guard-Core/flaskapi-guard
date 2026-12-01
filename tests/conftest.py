@@ -7,6 +7,7 @@ from typing import Any, Concatenate, ParamSpec, cast
 
 import pytest
 from flask import Flask
+from guard_core import _parked_records
 from guard_core.models import SecurityConfig
 from guard_core.protocols.geo_ip_protocol import GeoIPHandler
 from guard_core.sync import release_app
@@ -295,3 +296,19 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     if leaked:
         sys.stderr.write(f"\nthreads the tests left running: {leaked}\n")
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+
+# A log helper of guard-core that finds neither a config nor an app scope is an
+# engine entry point that runs outside both. With
+# GUARD_CORE_STRICT_UNSCOPED_LOG_HELPERS=1 it raises, so such a path is found
+# instead of logged by the fallback; a test can turn the switch on or off itself.
+_parked_records.raise_on_unscoped_log_helpers(
+    os.environ.get("GUARD_CORE_STRICT_UNSCOPED_LOG_HELPERS") == "1"
+)
+
+
+@pytest.fixture
+def strict_unscoped_log_helpers() -> Iterator[None]:
+    previous = _parked_records.raise_on_unscoped_log_helpers(True)
+    yield
+    _parked_records.raise_on_unscoped_log_helpers(previous)
