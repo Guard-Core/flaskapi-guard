@@ -49,7 +49,7 @@ _REQUEST_DATA = re.compile(
 _TODAYS_ARGUMENTS = {
     ("_agent_exit.py|_stop_agent_within|seconds"): "a duration in seconds",
     (
-        "_agent_exit.py|stop|error"
+        "_agent_exit.py|stop|handler; handler.stop; handler.stop()"
     ): "the exception of a Redis or agent start-up or shutdown step",
     (
         "_declared_path_params.py|report_declared_path_pa"
@@ -94,7 +94,20 @@ _TODAYS_ARGUMENTS = {
         "ck_names; pipeline.get_check_names()"
     ): "the number and the names of the checks",
     (
-        "extension.py|_initialize_handlers_once|e"
+        "extension.py|_initialize_handlers_once|current_a"
+        "pp; declared_path_param_problems; declared_path_"
+        "param_problems(current_app, self.guard_decorator"
+        "); self._declared_problems; self._initialize_han"
+        "dlers; self._initialize_handlers(); self.guard_d"
+        "ecorator"
+    ): "the exception of a Redis or agent start-up or shutdown step",
+    (
+        "extension.py|_initialize_handlers_once|current_a"
+        "pp; declared_path_param_problems; declared_path_"
+        "param_problems(current_app, self.guard_decorator"
+        "); self._declared_problems; self._initialize_han"
+        "dlers; self._initialize_handlers(); self.guard_d"
+        "ecorator #2"
     ): "the exception of a Redis or agent start-up or shutdown step",
 }
 
@@ -197,8 +210,19 @@ def _render(node: ast.AST) -> str:
     return f"{type(node).__name__}({', '.join(children)})"
 
 
-def _local_values(function: ast.AST) -> dict[str, list[ast.expr]]:
-    values: dict[str, list[ast.expr]] = {}
+_ADDING_METHODS = frozenset(
+    {"append", "extend", "add", "insert", "update", "appendleft", "setdefault"}
+)
+
+
+def _local_values(
+    function: ast.AST, outer: dict[str, list[ast.expr]] | None = None
+) -> dict[str, list[ast.expr]]:
+    """What each local name is filled from: assignments (also ``+=``, a loop
+    target, a walrus), a value put into a local container (``parts.append(x)``),
+    ``with ... as name``, ``except ... as name`` (the calls of the try body) and,
+    for a nested function, the names of the functions around it."""
+    values: dict[str, list[ast.expr]] = {k: list(v) for k, v in (outer or {}).items()}
     for node in _own_nodes(function):
         pairs: list[tuple[list[ast.expr], ast.expr]] = []
         if isinstance(node, ast.Assign):
@@ -209,12 +233,52 @@ def _local_values(function: ast.AST) -> dict[str, list[ast.expr]]:
             pairs = [([node.target], node.iter)]
         elif isinstance(node, ast.NamedExpr):
             pairs = [([node.target], node.value)]
+        elif isinstance(node, (ast.With, ast.AsyncWith)):
+            pairs = [
+                ([item.optional_vars], item.context_expr)
+                for item in node.items
+                if item.optional_vars is not None
+            ]
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr in _ADDING_METHODS
+            and isinstance(node.func.value, ast.Name)
+        ):
+            given = [*node.args, *(k.value for k in node.keywords)]
+            values.setdefault(node.func.value.id, []).extend(given)
+        elif isinstance(node, ast.Try):
+            calls = [
+                n
+                for statement in node.body
+                for n in ast.walk(statement)
+                if isinstance(n, ast.Call)
+            ]
+            for handler in node.handlers:
+                if handler.name:
+                    values.setdefault(handler.name, []).extend(calls)
         for targets, value in pairs:
             for target in targets:
                 for name in ast.walk(target):
                     if isinstance(name, ast.Name):
                         values.setdefault(name.id, []).append(value)
     return values
+
+
+def _values_by_function(tree: ast.AST) -> dict[int, dict[str, list[ast.expr]]]:
+    """``_local_values`` of every function, a nested one seeing its parents'."""
+    found: dict[int, dict[str, list[ast.expr]]] = {}
+
+    def visit(node: ast.AST, outer: dict[str, list[ast.expr]] | None) -> None:
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                found[id(child)] = _local_values(child, outer)
+                visit(child, found[id(child)])
+            else:
+                visit(child, outer)
+
+    visit(tree, None)
+    return found
 
 
 def _leaves(
@@ -254,21 +318,27 @@ def _is_constant_text(node: ast.expr) -> bool:
 
 
 def argument_keys(source: str, relative: str) -> set[str]:
-    """``file|function|data leaves`` of every non-literal log argument."""
+    """``file|function|data leaves`` of every non-literal log argument; a second
+    call with the same data in one function gets ``#2`` (and so on)."""
     tree = ast.parse(source)
+    values_of = _values_by_function(tree)
+    seen: dict[str, int] = {}
     keys = set()
     for function in ast.walk(tree):
         if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
-        values = _local_values(function)
         for node in _own_nodes(function):
             if not isinstance(node, ast.Call):
                 continue
             for argument in _arguments(node):
                 if _is_constant_text(argument):
                     continue
-                leaves = "; ".join(sorted(_leaves(argument, values, frozenset())))
-                keys.add(f"{relative}|{function.name}|{leaves or '<constant>'}")
+                leaves = "; ".join(
+                    sorted(_leaves(argument, values_of[id(function)], frozenset()))
+                )
+                key = f"{relative}|{function.name}|{leaves or '<constant>'}"
+                seen[key] = seen.get(key, 0) + 1
+                keys.add(key if seen[key] == 1 else f"{key} #{seen[key]}")
     return keys
 
 
@@ -383,3 +453,42 @@ def test_the_scan_is_green_on_the_same_data_routed_through_helpers() -> None:
         '    logger.info("size %d", len(body))\n'
     )
     assert request_data_sites(routed, "routed.py") == []
+
+
+_BYPASS_SHAPES = {
+    "a value appended to a list that is joined": (
+        "def f(request):\n    parts = []\n"
+        "    parts.append(request.headers['x'])\n"
+        "    logger.warning(', '.join(parts))\n"
+    ),
+    "a value in a with-as name": (
+        "def f(request):\n    with ctx(request.headers['x']) as m:\n"
+        "        logger.warning('%s', m)\n"
+    ),
+    "an except-as name": (
+        "def f(request):\n    try:\n        use(request.headers['x'])\n"
+        "    except Exception as e:\n        logger.warning('%s', e)\n"
+    ),
+    "a closure variable": (
+        "def f(request):\n    note = request.headers['x']\n"
+        "    def inner():\n        logger.warning('%s', note)\n    inner()\n"
+    ),
+    "a value added with +=": (
+        "def f(request):\n    text = 'a'\n    text += request.headers['x']\n"
+        "    logger.warning(text)\n"
+    ),
+}
+
+
+@pytest.mark.parametrize("shape", sorted(_BYPASS_SHAPES))
+def test_a_data_source_reached_by_a_bypass_shape_is_a_new_key(shape: str) -> None:
+    with_data = _BYPASS_SHAPES[shape]
+    plain = with_data.replace("request.headers['x']", "'literal'")
+
+    assert argument_keys(plain, "m.py") != argument_keys(with_data, "m.py")
+    assert any("request.headers" in k for k in argument_keys(with_data, "m.py"))
+
+
+def test_two_log_calls_with_the_same_data_are_two_keys() -> None:
+    twice = "def f(x):\n    logger.warning('%s', x)\n    logger.error('%s', x)\n"
+    assert len(argument_keys(twice, "m.py")) == 2
